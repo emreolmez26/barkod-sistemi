@@ -1,0 +1,6 @@
+@WebPos.Api_HostAddress = http://localhost:5014
+
+GET {{WebPos.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
