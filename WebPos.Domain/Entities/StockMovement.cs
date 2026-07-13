@@ -15,4 +15,6 @@ public sealed class StockMovement
     public int? ReferenceId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public string? Description { get; set; }
+    public string? ScannedBarcode { get; set; }
+    public decimal? UnitMultiplier { get; set; }
 }

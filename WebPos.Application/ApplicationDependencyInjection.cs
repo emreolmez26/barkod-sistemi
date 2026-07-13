@@ -9,6 +9,12 @@ public static class ApplicationDependencyInjection
     {
         services.AddScoped<CategoryService>();
         services.AddScoped<ProductService>();
+        services.AddScoped<ProductBarcodeService>();
+        services.AddScoped<BarcodeGenerationService>();
+        services.AddScoped<AuditLogService>();
+        services.AddScoped<CatalogProductService>();
+        services.AddScoped<ProductImportService>();
+        services.AddScoped<ProductOnboardingService>();
         services.AddScoped<SaleService>();
         services.AddScoped<RefundService>();
         services.AddScoped<CashSessionService>();
@@ -16,6 +22,13 @@ public static class ApplicationDependencyInjection
         services.AddScoped<ReportService>();
         services.AddScoped<AuthService>();
         services.AddScoped<UserService>();
+        services.AddScoped<ProductCostService>();
+        services.AddScoped<SupplierService>();
+        services.AddScoped<PurchaseService>();
+        services.AddScoped<CustomerService>();
+        services.AddScoped<StockCountService>();
+        services.AddScoped<WasteService>();
+        services.AddScoped<IdempotencyService>();
         return services;
     }
 }

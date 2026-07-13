@@ -11,6 +11,9 @@ public sealed class Sale
     public decimal DiscountAmount { get; set; }
     public decimal TotalAmount { get; set; }
     public PaymentMethod PaymentMethod { get; set; }
+    public int? CustomerId { get; set; }
+    public Customer? Customer { get; set; }
+    public DateTime? DueDate { get; set; }
     public int UserId { get; set; }
     public User? User { get; set; }
     public SaleStatus Status { get; set; } = SaleStatus.Completed;

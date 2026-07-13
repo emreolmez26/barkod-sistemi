@@ -9,7 +9,7 @@ namespace WebPos.Api.Controllers;
 [ApiController]
 [Authorize(Roles = "Admin,Manager,Cashier")]
 [Route("api/cash-sessions")]
-public sealed class CashSessionsController(CashSessionService cashSessionService) : ControllerBase
+public sealed class CashSessionsController(CashSessionService cashSessionService, IdempotencyService idempotencyService) : ControllerBase
 {
     [HttpGet("registers")]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<CashRegisterDto>>>> Registers(CancellationToken cancellationToken)
@@ -30,20 +30,23 @@ public sealed class CashSessionsController(CashSessionService cashSessionService
     }
 
     [HttpPost("close")]
-    public async Task<ActionResult<ApiResponse<CashSessionDto>>> Close(CloseCashSessionRequest request, CancellationToken cancellationToken)
+    public async Task<ActionResult<ApiResponse<CashSessionDto>>> Close(CloseCashSessionRequest request, [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, CancellationToken cancellationToken)
     {
-        return Ok(ApiResponse<CashSessionDto>.Ok(await cashSessionService.CloseAsync(request, cancellationToken), "Kasa vardiyası kapatıldı."));
+        var result = await idempotencyService.ExecuteAsync("CashSession.Close", idempotencyKey, () => cashSessionService.CloseAsync(request, cancellationToken), x => x.Id, cancellationToken);
+        return Ok(ApiResponse<CashSessionDto>.Ok(result, "Kasa vardiyası kapatıldı."));
     }
 
     [HttpPost("cash-in")]
-    public async Task<ActionResult<ApiResponse<CashSessionDto>>> CashIn(CashMovementRequest request, CancellationToken cancellationToken)
+    public async Task<ActionResult<ApiResponse<CashSessionDto>>> CashIn(CashMovementRequest request, [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, CancellationToken cancellationToken)
     {
-        return Ok(ApiResponse<CashSessionDto>.Ok(await cashSessionService.CashInAsync(request, cancellationToken), "Nakit giriş kaydedildi."));
+        var result = await idempotencyService.ExecuteAsync("CashSession.CashIn", idempotencyKey, () => cashSessionService.CashInAsync(request, cancellationToken), x => x.Id, cancellationToken);
+        return Ok(ApiResponse<CashSessionDto>.Ok(result, "Nakit giriş kaydedildi."));
     }
 
     [HttpPost("cash-out")]
-    public async Task<ActionResult<ApiResponse<CashSessionDto>>> CashOut(CashMovementRequest request, CancellationToken cancellationToken)
+    public async Task<ActionResult<ApiResponse<CashSessionDto>>> CashOut(CashMovementRequest request, [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, CancellationToken cancellationToken)
     {
-        return Ok(ApiResponse<CashSessionDto>.Ok(await cashSessionService.CashOutAsync(request, cancellationToken), "Nakit çıkış kaydedildi."));
+        var result = await idempotencyService.ExecuteAsync("CashSession.CashOut", idempotencyKey, () => cashSessionService.CashOutAsync(request, cancellationToken), x => x.Id, cancellationToken);
+        return Ok(ApiResponse<CashSessionDto>.Ok(result, "Nakit çıkış kaydedildi."));
     }
 }

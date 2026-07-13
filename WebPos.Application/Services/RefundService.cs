@@ -7,7 +7,7 @@ using WebPos.Domain.Enums;
 
 namespace WebPos.Application.Services;
 
-public sealed class RefundService(IAppDbContext db, IUnitOfWork unitOfWork, ICurrentUser currentUser)
+public sealed class RefundService(IAppDbContext db, IUnitOfWork unitOfWork, ICurrentUser currentUser, CustomerService? customerService = null)
 {
     public async Task<RefundDto> CreateAsync(int saleId, CreateRefundRequest request, CancellationToken cancellationToken = default)
     {
@@ -22,11 +22,13 @@ public sealed class RefundService(IAppDbContext db, IUnitOfWork unitOfWork, ICur
         }
 
         Refund? createdRefund = null;
+        List<int> touchedProductIds = [];
 
         await unitOfWork.ExecuteInTransactionAsync(async () =>
         {
             var sale = await db.Sales
                 .Include(x => x.Items)
+                .Include(x => x.Customer)
                 .FirstOrDefaultAsync(x => x.Id == saleId, cancellationToken)
                 ?? throw new AppException("Satış bulunamadı.", 404);
 
@@ -96,8 +98,18 @@ public sealed class RefundService(IAppDbContext db, IUnitOfWork unitOfWork, ICur
                 {
                     var product = products[saleItem.ProductId];
                     var previousStock = product.StockQuantity;
-                    product.StockQuantity += item.Quantity;
-                    product.UpdatedAt = DateTime.UtcNow;
+                    await db.Products
+                        .Where(x => x.Id == product.Id)
+                        .ExecuteUpdateAsync(setters => setters
+                            .SetProperty(x => x.StockQuantity, x => x.StockQuantity + item.Quantity)
+                            .SetProperty(x => x.UpdatedAt, DateTime.UtcNow), cancellationToken);
+                    var newStock = await db.Products
+                        .AsNoTracking()
+                        .Where(x => x.Id == product.Id)
+                        .Select(x => x.StockQuantity)
+                        .FirstAsync(cancellationToken);
+                    SyncTrackedStock(product, newStock);
+                    touchedProductIds.Add(product.Id);
 
                     db.StockMovements.Add(new StockMovement
                     {
@@ -105,7 +117,7 @@ public sealed class RefundService(IAppDbContext db, IUnitOfWork unitOfWork, ICur
                         MovementType = StockMovementType.Refund,
                         Quantity = item.Quantity,
                         PreviousStock = previousStock,
-                        NewStock = product.StockQuantity,
+                        NewStock = newStock,
                         ReferenceType = nameof(Refund),
                         CreatedAt = DateTime.UtcNow,
                         Description = request.Reason.Trim()
@@ -142,6 +154,21 @@ public sealed class RefundService(IAppDbContext db, IUnitOfWork unitOfWork, ICur
                 });
             }
 
+            if (refund.PaymentMethod == PaymentMethod.OnAccount)
+            {
+                if (sale.CustomerId is null)
+                {
+                    throw new AppException("Cari iade için satışta müşteri bulunmalıdır.");
+                }
+
+                if (customerService is null)
+                {
+                    throw new AppException("Cari iade servisi hazır değil.");
+                }
+
+                await customerService.AddCustomerTransactionAsync(sale.CustomerId.Value, CustomerTransactionType.SaleRefund, 0, refund.TotalAmount, nameof(Refund), refund.Id, $"Cari iade {refund.RefundNumber}", null, cancellationToken);
+            }
+
             foreach (var movement in db.StockMovements.Local.Where(x => x.ReferenceType == nameof(Refund) && x.ReferenceId is null))
             {
                 movement.ReferenceId = refund.Id;
@@ -152,6 +179,7 @@ public sealed class RefundService(IAppDbContext db, IUnitOfWork unitOfWork, ICur
             createdRefund = refund;
         }, cancellationToken);
 
+        await ReloadTrackedProductsAsync(touchedProductIds, cancellationToken);
         return await GetByIdAsync(createdRefund!.Id, cancellationToken);
     }
 
@@ -206,5 +234,30 @@ public sealed class RefundService(IAppDbContext db, IUnitOfWork unitOfWork, ICur
                 x.LineTotal,
                 x.ReturnToStock)).ToList(),
             refund.Payments.Select(x => new RefundPaymentDto(x.PaymentMethod, x.Amount)).ToList());
+    }
+
+    private void SyncTrackedStock(Product product, decimal stockQuantity)
+    {
+        product.StockQuantity = stockQuantity;
+        if (db is DbContext context)
+        {
+            var property = context.Entry(product).Property(x => x.StockQuantity);
+            property.OriginalValue = stockQuantity;
+            property.IsModified = false;
+        }
+    }
+
+    private async Task ReloadTrackedProductsAsync(IEnumerable<int> productIds, CancellationToken cancellationToken)
+    {
+        if (db is not DbContext context)
+        {
+            return;
+        }
+
+        var ids = productIds.ToHashSet();
+        foreach (var entry in context.ChangeTracker.Entries<Product>().Where(x => ids.Contains(x.Entity.Id)).ToList())
+        {
+            await entry.ReloadAsync(cancellationToken);
+        }
     }
 }

@@ -9,7 +9,7 @@ namespace WebPos.Api.Controllers;
 [ApiController]
 [Authorize(Roles = "Admin,Manager,Cashier")]
 [Route("api/[controller]")]
-public sealed class SalesController(SaleService saleService, RefundService refundService) : ControllerBase
+public sealed class SalesController(SaleService saleService, RefundService refundService, IdempotencyService idempotencyService) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<SaleDto>>>> Get([FromQuery] SaleQuery query, CancellationToken cancellationToken)
@@ -26,17 +26,17 @@ public sealed class SalesController(SaleService saleService, RefundService refun
     }
 
     [HttpPost]
-    public async Task<ActionResult<ApiResponse<SaleDto>>> Create(CreateSaleRequest request, CancellationToken cancellationToken)
+    public async Task<ActionResult<ApiResponse<SaleDto>>> Create(CreateSaleRequest request, [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, CancellationToken cancellationToken)
     {
-        var result = await saleService.CreateAsync(request, cancellationToken);
+        var result = await idempotencyService.ExecuteAsync("Sale.Create", idempotencyKey, () => saleService.CreateAsync(request, cancellationToken), x => x.Id, cancellationToken);
         return Ok(ApiResponse<SaleDto>.Ok(result, "Satış tamamlandı."));
     }
 
     [HttpPost("{id:int}/refund")]
     [Authorize(Roles = "Admin,Manager")]
-    public async Task<ActionResult<ApiResponse<RefundDto>>> Refund(int id, CreateRefundRequest request, CancellationToken cancellationToken)
+    public async Task<ActionResult<ApiResponse<RefundDto>>> Refund(int id, CreateRefundRequest request, [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, CancellationToken cancellationToken)
     {
-        var result = await refundService.CreateAsync(id, request, cancellationToken);
+        var result = await idempotencyService.ExecuteAsync("Refund.Create", idempotencyKey, () => refundService.CreateAsync(id, request, cancellationToken), x => x.Id, cancellationToken);
         return Ok(ApiResponse<RefundDto>.Ok(result, "İade tamamlandı."));
     }
 }

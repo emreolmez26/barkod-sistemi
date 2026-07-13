@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using WebPos.Application.Contracts;
+using WebPos.Application.Services;
 using WebPos.Domain.Entities;
 using WebPos.Domain.Enums;
 
@@ -32,6 +33,29 @@ public sealed class DatabaseSeeder(AppDbContext db, IPasswordHasher passwordHash
                 new Product { Name = "Çikolata", Barcode = "8690000000035", PurchasePrice = 10, SalePrice = 18, StockQuantity = 55, MinimumStockQuantity = 10, CategoryId = snack.Id },
                 new Product { Name = "Cips", Barcode = "8690000000042", PurchasePrice = 18, SalePrice = 30, StockQuantity = 36, MinimumStockQuantity = 8, CategoryId = snack.Id },
                 new Product { Name = "Ekmek", Barcode = "8690000000059", PurchasePrice = 7, SalePrice = 12, StockQuantity = 25, MinimumStockQuantity = 10, CategoryId = grocery.Id });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        await db.Products
+            .Where(x => x.Unit == "")
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.Unit, "Adet"), cancellationToken);
+
+        var productsWithoutBarcodeRows = await db.Products
+            .Where(x => x.Barcode != "" && !x.Barcodes.Any())
+            .ToListAsync(cancellationToken);
+        if (productsWithoutBarcodeRows.Count > 0)
+        {
+            db.ProductBarcodes.AddRange(productsWithoutBarcodeRows.Select(product => new ProductBarcode
+            {
+                ProductId = product.Id,
+                Barcode = BarcodeNormalizer.Normalize(product.Barcode),
+                BarcodeType = BarcodeType.Retail,
+                UnitMultiplier = 1,
+                IsPrimary = true,
+                IsActive = true,
+                Description = "Seeder legacy barcode sync",
+                CreatedAt = DateTime.UtcNow
+            }));
             await db.SaveChangesAsync(cancellationToken);
         }
 

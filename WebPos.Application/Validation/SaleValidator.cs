@@ -18,7 +18,7 @@ public sealed class CreateSaleRequestValidator : AbstractValidator<CreateSaleReq
         RuleForEach(x => x.Payments).ChildRules(payment =>
         {
             payment.RuleFor(x => x.Amount).GreaterThan(0).WithMessage("Ödeme tutarı pozitif olmalıdır.");
-            payment.RuleFor(x => x.PaymentMethod).Must(x => x is PaymentMethod.Cash or PaymentMethod.Card).WithMessage("Parçalı ödeme kalemi nakit veya kart olmalıdır.");
+            payment.RuleFor(x => x.PaymentMethod).Must(x => x is PaymentMethod.Cash or PaymentMethod.Card or PaymentMethod.OnAccount).WithMessage("Ödeme kalemi nakit, kart veya cari olmalıdır.");
         });
     }
 }

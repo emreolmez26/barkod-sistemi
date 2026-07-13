@@ -10,5 +10,8 @@ public sealed class SaleItem
     public string ProductNameSnapshot { get; set; } = string.Empty;
     public decimal Quantity { get; set; }
     public decimal UnitPrice { get; set; }
+    public decimal CostPriceSnapshot { get; set; }
     public decimal LineTotal { get; set; }
+    public string? ScannedBarcode { get; set; }
+    public decimal? UnitMultiplier { get; set; }
 }

@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useActiveCashSession, useCashMovement, useCashRegisters, useCloseCashSession, useOpenCashSession } from '../features/cash/queries';
 import { money } from '../utils/money';
+import { getApiErrorMessage } from '../api/client';
 
 export function CashPage() {
   const registers = useCashRegisters();
@@ -10,6 +11,9 @@ export function CashPage() {
   const cashIn = useCashMovement('in');
   const cashOut = useCashMovement('out');
   const [message, setMessage] = useState('');
+  const closeRequestKey = useRef<string | null>(null);
+  const cashInRequestKey = useRef<string | null>(null);
+  const cashOutRequestKey = useRef<string | null>(null);
 
   async function open(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -26,7 +30,10 @@ export function CashPage() {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const payload = { amount: Number(form.get('amount')), description: String(form.get('description')) };
-    await (type === 'in' ? cashIn : cashOut).mutateAsync(payload);
+    const keyRef = type === 'in' ? cashInRequestKey : cashOutRequestKey;
+    keyRef.current ??= crypto.randomUUID();
+    await (type === 'in' ? cashIn : cashOut).mutateAsync({ ...payload, idempotencyKey: keyRef.current });
+    keyRef.current = null;
     event.currentTarget.reset();
     setMessage(type === 'in' ? 'Nakit giriş kaydedildi.' : 'Nakit çıkış kaydedildi.');
   }
@@ -34,7 +41,9 @@ export function CashPage() {
   async function close(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    await closeSession.mutateAsync({ countedCash: Number(form.get('countedCash')) });
+    closeRequestKey.current ??= crypto.randomUUID();
+    await closeSession.mutateAsync({ countedCash: Number(form.get('countedCash')), idempotencyKey: closeRequestKey.current });
+    closeRequestKey.current = null;
     event.currentTarget.reset();
     setMessage('Vardiya kapatıldı.');
   }
@@ -45,15 +54,21 @@ export function CashPage() {
     <section className="page-stack">
       <h1>Kasa</h1>
       {message && <p className="notice">{message}</p>}
+      {(registers.isError || active.isError) && (
+        <div className="notice error-notice">
+          <span>{getApiErrorMessage(registers.error ?? active.error, 'Kasa bilgileri backend üzerinden alınamadı.')}</span>
+          <button className="ghost-button" type="button" onClick={() => { registers.refetch(); active.refetch(); }}>Tekrar Dene</button>
+        </div>
+      )}
 
-      {!session && (
+      {!session && !active.isLoading && (
         <form className="inline-form compact" onSubmit={open}>
           <select name="cashRegisterId" required>
             <option value="">Kasa seç</option>
             {registers.data?.map((register) => <option key={register.id} value={register.id}>{register.name}</option>)}
           </select>
           <input name="openingBalance" type="number" min="0" step="0.01" placeholder="Açılış bakiyesi" required />
-          <button className="primary-button" type="submit">Vardiya Aç</button>
+          <button className="primary-button" type="submit" disabled={openSession.isPending}>{openSession.isPending ? 'Açılıyor...' : 'Vardiya Aç'}</button>
         </form>
       )}
 
@@ -77,19 +92,19 @@ export function CashPage() {
               <h2>Nakit Giriş</h2>
               <input name="amount" type="number" min="0.01" step="0.01" placeholder="Tutar" required />
               <input name="description" placeholder="Açıklama" required />
-              <button className="primary-button" type="submit">Kaydet</button>
+              <button className="primary-button" type="submit" disabled={cashIn.isPending}>{cashIn.isPending ? 'Kaydediliyor...' : 'Kaydet'}</button>
             </form>
             <form className="cash-form" onSubmit={(event) => movement(event, 'out')}>
               <h2>Nakit Çıkış</h2>
               <input name="amount" type="number" min="0.01" step="0.01" placeholder="Tutar" required />
               <input name="description" placeholder="Açıklama" required />
-              <button className="danger-button" type="submit">Kaydet</button>
+              <button className="danger-button" type="submit" disabled={cashOut.isPending}>{cashOut.isPending ? 'Kaydediliyor...' : 'Kaydet'}</button>
             </form>
           </div>
 
           <form className="inline-form compact" onSubmit={close}>
             <input name="countedCash" type="number" min="0" step="0.01" placeholder="Sayılan nakit" required />
-            <button className="primary-button" type="submit">Vardiya Kapat</button>
+            <button className="primary-button" type="submit" disabled={closeSession.isPending}>{closeSession.isPending ? 'Kapatılıyor...' : 'Vardiya Kapat'}</button>
           </form>
 
           <div className="data-table">

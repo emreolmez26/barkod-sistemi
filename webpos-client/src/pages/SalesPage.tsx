@@ -1,8 +1,15 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Printer, RotateCcw, X } from 'lucide-react';
 import { useCreateRefund, useSales } from '../features/sales/queries';
 import type { PaymentMethod, Sale } from '../types/api';
 import { money } from '../utils/money';
+
+function paymentLabel(method: PaymentMethod) {
+  if (method === 'Cash') return 'Nakit';
+  if (method === 'Card') return 'Kart';
+  if (method === 'OnAccount') return 'Cari';
+  return 'Parçalı';
+}
 
 export function SalesPage() {
   const sales = useSales();
@@ -14,6 +21,7 @@ export function SalesPage() {
   const [reason, setReason] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash');
   const [error, setError] = useState('');
+  const refundRequestKey = useRef<string | null>(null);
 
   const refundTotal = useMemo(() => {
     if (!selectedSale) return 0;
@@ -43,7 +51,9 @@ export function SalesPage() {
     }
 
     try {
-      await createRefund.mutateAsync({ saleId: selectedSale.id, payload: { reason, paymentMethod, items } });
+      refundRequestKey.current ??= crypto.randomUUID();
+      await createRefund.mutateAsync({ saleId: selectedSale.id, payload: { reason, paymentMethod, items, idempotencyKey: refundRequestKey.current } });
+      refundRequestKey.current = null;
       setRefundOpen(false);
       setSelectedSale(null);
     } catch {
@@ -61,7 +71,7 @@ export function SalesPage() {
             <strong>{sale.saleNumber}</strong>
             <span>{new Date(sale.saleDate).toLocaleString('tr-TR')}</span>
             <span>{sale.cashier}</span>
-            <span>{sale.paymentMethod === 'Cash' ? 'Nakit' : sale.paymentMethod === 'Card' ? 'Kart' : 'Parçalı'}</span>
+            <span>{paymentLabel(sale.paymentMethod)}</span>
             <span>{money(sale.totalAmount)}</span>
           </button>
         ))}
@@ -83,6 +93,7 @@ export function SalesPage() {
               <div><span>İndirim</span><strong>{money(selectedSale.discountAmount)}</strong></div>
               <div><span>Genel Toplam</span><strong>{money(selectedSale.totalAmount)}</strong></div>
               <div><span>Durum</span><strong>{selectedSale.status}</strong></div>
+              <div><span>Müşteri</span><strong>{selectedSale.customerName ?? 'Perakende'}</strong></div>
             </div>
 
             <h3>Ürünler</h3>
@@ -102,7 +113,7 @@ export function SalesPage() {
             <h3>Ödemeler</h3>
             {selectedSale.payments.map((payment, index) => (
               <div className="list-row" key={`${payment.paymentMethod}-${index}`}>
-                <span>{payment.paymentMethod === 'Cash' ? 'Nakit' : 'Kart'}</span>
+                <span>{paymentLabel(payment.paymentMethod)}</span>
                 <strong>{money(payment.amount)}</strong>
               </div>
             ))}
@@ -151,6 +162,7 @@ export function SalesPage() {
                 <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value as PaymentMethod)}>
                   <option value="Cash">Nakit</option>
                   <option value="Card">Kart</option>
+                  <option value="OnAccount">Cari</option>
                 </select>
                 <div className="summary"><strong>Toplam iade {money(refundTotal)}</strong></div>
                 {error && <p className="notice">{error}</p>}

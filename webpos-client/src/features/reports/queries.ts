@@ -12,3 +12,11 @@ export function useTopProducts() {
 export function useLowStock() {
   return useQuery({ queryKey: ['reports', 'low-stock'], queryFn: reportApi.lowStock });
 }
+
+export function usePurchaseReport() {
+  return useQuery({ queryKey: ['reports', 'purchases-summary'], queryFn: reportApi.purchasesSummary });
+}
+
+export function useCustomerReport() {
+  return useQuery({ queryKey: ['reports', 'customers-summary'], queryFn: reportApi.customersSummary });
+}

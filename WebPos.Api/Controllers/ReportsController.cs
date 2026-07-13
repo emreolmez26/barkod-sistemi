@@ -11,6 +11,13 @@ namespace WebPos.Api.Controllers;
 [Route("api/[controller]")]
 public sealed class ReportsController(ReportService reportService) : ControllerBase
 {
+    [HttpGet("mobile-dashboard")]
+    [Authorize(Policy = MobilePermissions.CanUseMobileDashboard)]
+    public async Task<ActionResult<ApiResponse<MobileDashboardDto>>> MobileDashboard(CancellationToken cancellationToken)
+    {
+        return Ok(ApiResponse<MobileDashboardDto>.Ok(await reportService.MobileDashboardAsync(cancellationToken)));
+    }
+
     [HttpGet("today")]
     public async Task<ActionResult<ApiResponse<DailyReportDto>>> Today(CancellationToken cancellationToken)
     {
@@ -39,5 +46,17 @@ public sealed class ReportsController(ReportService reportService) : ControllerB
     public async Task<ActionResult<ApiResponse<IReadOnlyList<LowStockProductDto>>>> LowStock(CancellationToken cancellationToken)
     {
         return Ok(ApiResponse<IReadOnlyList<LowStockProductDto>>.Ok(await reportService.LowStockAsync(cancellationToken)));
+    }
+
+    [HttpGet("purchases-summary")]
+    public async Task<ActionResult<ApiResponse<PurchaseReportDto>>> PurchaseSummary([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate, CancellationToken cancellationToken)
+    {
+        return Ok(ApiResponse<PurchaseReportDto>.Ok(await reportService.PurchaseSummaryAsync(startDate, endDate, cancellationToken)));
+    }
+
+    [HttpGet("customers-summary")]
+    public async Task<ActionResult<ApiResponse<CustomerReportDto>>> CustomerSummary(CancellationToken cancellationToken)
+    {
+        return Ok(ApiResponse<CustomerReportDto>.Ok(await reportService.CustomerSummaryAsync(cancellationToken)));
     }
 }

@@ -1,12 +1,16 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { BarChart3, Boxes, CreditCard, LayoutDashboard, LogOut, ScanBarcode, Tags, Users, Wallet } from 'lucide-react';
+import { BarChart3, Boxes, CreditCard, LayoutDashboard, LogOut, PackagePlus, ScanBarcode, ShoppingCart, Tags, Truck, UserRound, Users, Wallet } from 'lucide-react';
 import { clearSession, getStoredUser } from '../features/auth/authStore';
 
 const items = [
   { to: '/', label: 'POS', icon: ScanBarcode },
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/products', label: 'Ürünler', icon: Boxes },
+  { to: '/mobile/product-onboarding', label: 'Hızlı Kurulum', icon: PackagePlus },
   { to: '/categories', label: 'Kategoriler', icon: Tags },
+  { to: '/customers', label: 'Müşteriler', icon: UserRound },
+  { to: '/suppliers', label: 'Tedarikçiler', icon: Truck },
+  { to: '/purchases', label: 'Alışlar', icon: ShoppingCart },
   { to: '/sales', label: 'Satışlar', icon: CreditCard },
   { to: '/cash', label: 'Kasa', icon: Wallet },
   { to: '/reports', label: 'Raporlar', icon: BarChart3 },

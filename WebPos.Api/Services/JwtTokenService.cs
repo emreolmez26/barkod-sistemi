@@ -14,7 +14,8 @@ public sealed class JwtTokenService(IConfiguration configuration) : ITokenServic
         var key = configuration["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key ayarlı değil.");
         var issuer = configuration["Jwt:Issuer"] ?? "WebPos";
         var audience = configuration["Jwt:Audience"] ?? "WebPosClient";
-        var expiresAt = DateTime.UtcNow.AddHours(8);
+        var expirationHours = configuration.GetValue("Jwt:ExpirationHours", 12);
+        var expiresAt = DateTime.UtcNow.AddHours(Math.Clamp(expirationHours, 1, 72));
 
         var claims = new[]
         {

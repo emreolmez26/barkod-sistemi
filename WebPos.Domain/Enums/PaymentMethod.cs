@@ -4,5 +4,6 @@ public enum PaymentMethod
 {
     Cash = 1,
     Card = 2,
-    Split = 3
+    Split = 3,
+    OnAccount = 4
 }

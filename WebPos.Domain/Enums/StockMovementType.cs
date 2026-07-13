@@ -6,5 +6,7 @@ public enum StockMovementType
     Sale = 2,
     Adjustment = 3,
     Return = 4,
-    Refund = 5
+    Refund = 5,
+    PurchaseReturn = 6,
+    Waste = 7
 }

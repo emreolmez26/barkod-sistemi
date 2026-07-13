@@ -13,20 +13,24 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
         }
         catch (ValidationException ex)
         {
+            logger.LogWarning("Validation failure. CorrelationId={CorrelationId}", context.Items[CorrelationIdMiddleware.HeaderName]);
             await WriteAsync(context, StatusCodes.Status400BadRequest, ApiResponse<object>.Fail("Validasyon hatası.", ex.Errors.Select(x => x.ErrorMessage).ToList()));
         }
         catch (AppException ex)
         {
+            logger.LogWarning("Business error {StatusCode}. CorrelationId={CorrelationId} Message={Message}", ex.StatusCode, context.Items[CorrelationIdMiddleware.HeaderName], ex.Message);
             await WriteAsync(context, ex.StatusCode, ApiResponse<object>.Fail(ex.Message, ex.Errors));
         }
         catch (UnauthorizedAccessException ex)
         {
+            logger.LogWarning(ex, "Unauthorized access. CorrelationId={CorrelationId}", context.Items[CorrelationIdMiddleware.HeaderName]);
             await WriteAsync(context, StatusCodes.Status401Unauthorized, ApiResponse<object>.Fail(ex.Message));
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Unhandled exception");
-            await WriteAsync(context, StatusCodes.Status500InternalServerError, ApiResponse<object>.Fail("Beklenmeyen bir hata oluştu."));
+            var correlationId = context.Items[CorrelationIdMiddleware.HeaderName]?.ToString();
+            logger.LogError(ex, "Unhandled exception. CorrelationId={CorrelationId}", correlationId);
+            await WriteAsync(context, StatusCodes.Status500InternalServerError, ApiResponse<object>.Fail($"Beklenmeyen bir hata oluştu. Hata Referansı: {correlationId}"));
         }
     }
 
